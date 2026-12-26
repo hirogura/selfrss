@@ -116,6 +116,9 @@ Type=simple
 User=root
 WorkingDirectory=$INSTALL_DIR
 ExecStart=/usr/bin/node server/index.js
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
 Restart=on-failure
 RestartSec=5
 Environment=PORT=$PORT
