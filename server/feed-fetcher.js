@@ -27,13 +27,13 @@ function extractContent(html, baseUrl) {
         if (md.length > 200) return md;
       }
     }
-    // livedoor Blog: 本文前半が .article-body-inner 直下、続きが
-    // .article-body-more に分かれており、Readability が続きだけを拾うことがある。
-    if (host === 'livedoor.blog' || host.endsWith('.livedoor.blog') ||
-        host === 'livedoor.biz' || host.endsWith('.livedoor.biz')) {
-      // 旧テンプレート（livedoor.biz 等）は .ently_body
+    // livedoor Blog（独自ドメイン含む）: 本文前半が .article-body-inner 直下、
+    // 続きが .article-body-more に分かれており、Readability が続きだけを拾う。
+    // ドメインではなくテンプレートの構造（本文コンテナ＋.article-body-more）で判定。
+    {
+      // 旧テンプレートは .ently_body
       const body = doc.querySelector('.article-body-inner, .ently_body');
-      if (body && body.textContent.trim().length > 200) {
+      if (body && body.querySelector('.article-body-more') && body.textContent.trim().length > 200) {
         body.querySelectorAll('script, style, iframe, ins, .adsbygoogle, .google-user-ad, [class^="ad"], [id*="div-gpt-ad"]').forEach(e => e.remove());
         const md = turndown.turndown(body.innerHTML).trim();
         if (md.length > 200) return md;
