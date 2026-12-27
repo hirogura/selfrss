@@ -29,8 +29,10 @@ function extractContent(html, baseUrl) {
     }
     // livedoor Blog: 本文前半が .article-body-inner 直下、続きが
     // .article-body-more に分かれており、Readability が続きだけを拾うことがある。
-    if (host === 'livedoor.blog' || host.endsWith('.livedoor.blog')) {
-      const body = doc.querySelector('.article-body-inner');
+    if (host === 'livedoor.blog' || host.endsWith('.livedoor.blog') ||
+        host === 'livedoor.biz' || host.endsWith('.livedoor.biz')) {
+      // 旧テンプレート（livedoor.biz 等）は .ently_body
+      const body = doc.querySelector('.article-body-inner, .ently_body');
       if (body && body.textContent.trim().length > 200) {
         body.querySelectorAll('script, style, iframe, ins, .adsbygoogle, .google-user-ad, [class^="ad"], [id*="div-gpt-ad"]').forEach(e => e.remove());
         const md = turndown.turndown(body.innerHTML).trim();
