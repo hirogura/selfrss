@@ -11,7 +11,23 @@ let refreshing = false;
 function extractContent(html, baseUrl) {
   try {
     const dom = new JSDOM(html, { url: baseUrl || 'https://example.com' });
-    const reader = new Readability(dom.window.document);
+    const doc = dom.window.document;
+    // GIGAZINE: 本文が #article .cntimage にまとまっているが、広告ブロックで
+    // 段落が分断されるため Readability が冒頭の段落を落とすことがある。
+    // 該当コンテナを直接抽出する（見つからなければ通常の Readability へ）。
+    let host = '';
+    try { host = new URL(baseUrl).hostname; } catch {}
+    if (host === 'gigazine.net' || host.endsWith('.gigazine.net')) {
+      const cnt = doc.querySelector('#article .cntimage');
+      if (cnt && cnt.textContent.trim().length > 200) {
+        cnt.querySelectorAll('script, style, iframe, [id*="Google_"], [id*="div-gpt-ad"], .adsbygoogle').forEach(e => e.remove());
+        // 日付・タイトルは記事一覧側で表示するので除く
+        cnt.querySelectorAll('h1.title').forEach(e => e.remove());
+        const md = turndown.turndown(cnt.innerHTML).trim();
+        if (md.length > 200) return md;
+      }
+    }
+    const reader = new Readability(doc);
     const article = reader.parse();
     if (article && article.content) return turndown.turndown(article.content);
   } catch {}
