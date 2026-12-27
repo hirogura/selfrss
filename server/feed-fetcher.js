@@ -27,6 +27,16 @@ function extractContent(html, baseUrl) {
         if (md.length > 200) return md;
       }
     }
+    // livedoor Blog: 本文前半が .article-body-inner 直下、続きが
+    // .article-body-more に分かれており、Readability が続きだけを拾うことがある。
+    if (host === 'livedoor.blog' || host.endsWith('.livedoor.blog')) {
+      const body = doc.querySelector('.article-body-inner');
+      if (body && body.textContent.trim().length > 200) {
+        body.querySelectorAll('script, style, iframe, ins, .adsbygoogle, .google-user-ad, [class^="ad"], [id*="div-gpt-ad"]').forEach(e => e.remove());
+        const md = turndown.turndown(body.innerHTML).trim();
+        if (md.length > 200) return md;
+      }
+    }
     const reader = new Readability(doc);
     const article = reader.parse();
     if (article && article.content) return turndown.turndown(article.content);
