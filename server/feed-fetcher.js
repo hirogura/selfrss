@@ -31,11 +31,22 @@ function extractContent(html, baseUrl) {
     // 続きが .article-body-more に分かれており、Readability が続きだけを拾う。
     // ドメインではなくテンプレートの構造（本文コンテナ＋.article-body-more）で判定。
     {
-      // 旧テンプレートは .ently_text（.ently_body はコメント等も含むため使わない）
-      const body = doc.querySelector('.article-body-inner, .ently_text');
-      if (body && body.querySelector('.article-body-more') && body.textContent.trim().length > 200) {
-        body.querySelectorAll('script, style, iframe, ins, .adsbygoogle, .google-user-ad, [class^="ad"], [class*="google-2ad"], [id*="div-gpt-ad"], .related-articles, [id^="ldblog_related_articles"]').forEach(e => e.remove());
-        const md = turndown.turndown(body.innerHTML).trim();
+      // 旧テンプレートは .ently_text（前半）＋ .article-body-more（続き）が兄弟
+      const inner = doc.querySelector('.article-body-inner');
+      const entlyText = doc.querySelector('.ently_text');
+      const more = doc.querySelector('.article-body-more');
+      let bodyHtml = null;
+      if (inner && inner.querySelector('.article-body-more')) {
+        bodyHtml = inner;
+      } else if (entlyText && more) {
+        const wrap = doc.createElement('div');
+        wrap.appendChild(entlyText.cloneNode(true));
+        wrap.appendChild(more.cloneNode(true));
+        bodyHtml = wrap;
+      }
+      if (bodyHtml && bodyHtml.textContent.trim().length > 200) {
+        bodyHtml.querySelectorAll('script, style, iframe, ins, .adsbygoogle, .google-user-ad, [class^="ad"], [class*="google-2ad"], [id*="div-gpt-ad"], .related-articles, [id^="ldblog_related_articles"]').forEach(e => e.remove());
+        const md = turndown.turndown(bodyHtml.innerHTML).trim();
         if (md.length > 200) return md;
       }
     }
@@ -102,7 +113,9 @@ async function processItems(items, feedId, insertArticle) {
       if (item['content:encoded']) content = extractRssContent(item['content:encoded']);
       if (!content && item.content) content = extractRssContent(item.content);
       if (!content && item.description) content = extractRssContent(item.description);
-      if (!content || (content && content.length < 1000)) {
+      // 配信本文が「続きを読む」で終わっている場合も全文を取得する
+      const truncated = content && /続きを読む|続きはこちら/.test(content.slice(-200));
+      if (!content || content.length < 1000 || truncated) {
         const fullText = await fetchFullText(url);
         if (fullText && fullText.length > (content ? content.length : 0)) content = fullText;
       }
