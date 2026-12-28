@@ -79,7 +79,7 @@ function decodeWithDetection(bytes) {
   return new TextDecoder('utf-8').decode(bytes);
 }
 
-async function fetchFullText(url) {
+export async function fetchFullText(url) {
   try {
     const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; selfrss/1.0)' }, signal: AbortSignal.timeout(10000), redirect: 'follow' });
     if (!res.ok) return null;

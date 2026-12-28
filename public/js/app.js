@@ -475,6 +475,17 @@ $('#btn-mark-all-read').addEventListener('click', async function() {
   } else { await api('/mark-all-read',{method:'PUT'});await loadFeeds();await loadStats();setView(currentView); }
 });
 
+$('#btn-refetch').addEventListener('click', async function() {
+  if(!currentArticleId)return;
+  var b=$('#btn-refetch'); b.disabled=true;
+  try {
+    var r=await api('/articles/'+currentArticleId+'/refetch',{method:'POST'});
+    if(r && r.error){ alert(r.error); }
+    else { var a=await api('/articles/'+currentArticleId); renderContent(a); }
+  } catch(e) { alert('本文を再取得できませんでした'); }
+  b.disabled=false;
+});
+
 $('#btn-star').addEventListener('click', async function() {
   if(!currentArticleId)return;
   var s=$('#btn-star').dataset.starred==='1';

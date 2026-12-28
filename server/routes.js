@@ -1,5 +1,5 @@
 import db from './db.js';
-import { fetchFeed, fetchAllFeeds } from './feed-fetcher.js';
+import { fetchFeed, fetchAllFeeds, fetchFullText } from './feed-fetcher.js';
 import RssParser from 'rss-parser';
 import { JSDOM } from 'jsdom';
 import { execFile } from 'child_process';
@@ -255,6 +255,14 @@ export default async function routes(app) {
     return a;
   });
 
+  app.post('/articles/:id/refetch', noBody, async (req, reply) => {
+    const article = db.prepare('SELECT id, url, content FROM articles WHERE id = ?').get(req.params.id);
+    if (!article) { reply.code(404); return { error: '記事が見つかりません' }; }
+    const fullText = await fetchFullText(article.url);
+    if (!fullText) { reply.code(502); return { error: '本文を取得できませんでした' }; }
+    db.prepare('UPDATE articles SET content = ? WHERE id = ?').run(fullText, article.id);
+    return { ok: true, length: fullText.length };
+  });
   app.put('/articles/:id/read', noBody, async (req) => { db.prepare('UPDATE articles SET is_read = 1 WHERE id = ?').run(req.params.id); return { ok: true }; });
   app.put('/articles/:id/unread', noBody, async (req) => { db.prepare('UPDATE articles SET is_read = 0 WHERE id = ?').run(req.params.id); return { ok: true }; });
   app.put('/articles/:id/star', noBody, async (req) => { db.prepare('UPDATE articles SET is_starred = 1 WHERE id = ?').run(req.params.id); return { ok: true }; });
