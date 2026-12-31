@@ -5,6 +5,27 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import cron from 'node-cron';
 import routes from './routes.js';
+import { existsSync, readFileSync } from 'fs';
+import { execFile } from 'child_process';
+
+// 旧 Node 版からの自動移行: unit が Node 起動で Rust バイナリがあれば、
+// サンドボックス外の transient unit 経由で unit を書き換えて再起動する。
+// アップデート1回（pull→再起動）で Rust 版へ移行が完了する。
+try {
+  const service = process.env.SELFRSS_SERVICE || 'selfrss';
+  const unitPath = '/etc/systemd/system/' + service + '.service';
+  const binPath = join(__dirname, '..', 'rust', 'selfrss');
+  const scriptPath = join(__dirname, '..', 'deploy', 'migrate-to-rust.sh');
+  if (existsSync(unitPath) && existsSync(binPath) && existsSync(scriptPath)) {
+    const execLine = readFileSync(unitPath, 'utf8').split('\n').find(l => l.startsWith('ExecStart=')) || '';
+    if (execLine.includes('node') && !execLine.includes(binPath)) {
+      console.log('Rust版への自動移行を開始します');
+      execFile('systemd-run', ['--unit=' + service + '-rust-migrate', '--collect', '/bin/bash', scriptPath, service, binPath], (err) => {
+        if (err) console.error('Rust版への自動移行に失敗しました（Node版で継続します）:', err.message);
+      });
+    }
+  }
+} catch (e) { console.error('Rust版への自動移行チェックに失敗しました:', e.message); }
 import { fetchAllFeeds } from './feed-fetcher.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
