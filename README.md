@@ -2,8 +2,8 @@
 
 セルフホスト型 RSS リーダー。3ペインUI（フィード / 記事一覧 / 記事本文）で、ダークテーマ対応・OPML インポート/エクスポート・全文取得などの機能を備えています。
 
-- サーバー: Node.js + Fastify + better-sqlite3
-- 自動更新: 30分ごとに全フィードを取得（node-cron）
+- サーバー: Rust（axum + rusqlite、musl 静的バイナリ `rust/selfrss`。フロントは `public/` 外置き）
+- 自動更新: 30分ごとに全フィードを取得
 
 ## 主な機能
 
@@ -48,8 +48,7 @@
 
 - Ubuntu / Debian / Fedora / CentOS / Arch などの Linux（systemd 環境）
 - root 権限（sudo）
-- Node.js 20+（無い場合はインストーラが自動でインストールします）
-- git、make、g++、python3（better-sqlite3 のビルドに必要。無い場合は自動でインストールします）
+- git（Rust バイナリ同梱のため Node.js は不要。バイナリが無い環境では従来の Node.js 版で起動します）
 
 ### インストール手順
 
@@ -112,7 +111,7 @@ tailscale serve status   # 確認
 
 ### Web UI から（推奨）
 
-記事本文ペインのツールバーにある「アップデート」ボタンを押すと、GitHub から最新版を取得し、`package.json` / `package-lock.json` が変更されている場合は依存関係も更新したうえで、サービスを自動で再起動します。同じツールバーの「再起動」ボタンで、アップデートなしに再起動だけを行うこともできます。
+記事本文ペインのツールバーにある「アップデート」ボタンを押すと、GitHub から最新版（Rust バイナリ含む）を取得し、サービスを自動で再起動します。同じツールバーの「再起動」ボタンで、アップデートなしに再起動だけを行うこともできます。
 
 ### コマンドから
 
@@ -144,9 +143,15 @@ sudo bash uninstall-selfrss9.sh
 ```bash
 git clone https://github.com/hirogura/selfrss.git
 cd selfrss
-npm install
-npm run dev
+# Rust版をビルド（musl 静的バイナリを rust/selfrss に配置）
+cd rust
+cargo build --release --target x86_64-unknown-linux-musl
+cp target/x86_64-unknown-linux-musl/release/selfrss ./selfrss
+cd ..
+PORT=3347 ./rust/selfrss
 ```
+
+旧 Node.js 版（`server/`）もロールバック用に残してあります（`npm install && npm run dev`）。DB（`data/selfrss.db`）は両版で互換です。
 
 ## ライセンス
 

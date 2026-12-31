@@ -17,3 +17,6 @@ node_modules/
 *.log
 *.tmp
 .DS_Store
+
+# Rust ビルド成果物（バイナリ rust/selfrss は配布用に含める）
+rust/target/

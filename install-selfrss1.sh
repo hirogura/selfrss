@@ -31,35 +31,6 @@ echo ""
 
 if [ "$EUID" -ne 0 ]; then echo "エラー: sudo で実行してください"; exit 1; fi
 
-if ! command -v node &>/dev/null; then
-  echo "--- Node.js をインストール中 ---"
-  if command -v apt-get &>/dev/null; then
-    apt-get update -qq && apt-get install -y -qq curl
-    curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
-    apt-get install -y -qq nodejs
-  elif command -v dnf &>/dev/null; then dnf install -y nodejs
-  elif command -v yum &>/dev/null; then
-    curl -fsSL https://rpm.nodesource.com/setup_22.x | bash -
-    yum install -y nodejs
-  elif command -v pacman &>/dev/null; then pacman -Sy --noconfirm nodejs npm
-  else echo "エラー: Node.js 22+ を手動でインストールしてください"; exit 1; fi
-fi
-NODE_VER=$(node -v | sed 's/v//' | cut -d. -f1)
-if [ "$NODE_VER" -lt 20 ]; then echo "エラー: Node.js 20+ が必要です (v$NODE_VER)"; exit 1; fi
-echo "Node.js $(node -v) OK"
-
-echo "--- ビルドツールを確認中 (better-sqlite3 のネイティブビルド用) ---"
-if ! command -v make &>/dev/null || ! command -v g++ &>/dev/null || ! command -v python3 &>/dev/null; then
-  if command -v apt-get &>/dev/null; then
-    apt-get update -qq
-    apt-get install -y -qq build-essential python3
-  elif command -v dnf &>/dev/null; then dnf install -y make gcc-c++ python3
-  elif command -v yum &>/dev/null; then yum groupinstall -y "Development Tools"; yum install -y python3
-  elif command -v pacman &>/dev/null; then pacman -Sy --noconfirm base-devel python3
-  else echo "警告: make/g++/python3 が見つかりません。better-sqlite3 のビルドに失敗する可能性があります"; fi
-fi
-echo "ビルドツール OK"
-
 echo "--- git を確認中 ---"
 if ! command -v git &>/dev/null; then
   if command -v apt-get &>/dev/null; then apt-get update -qq && apt-get install -y -qq git
@@ -95,10 +66,45 @@ else
   git clone --branch "$BRANCH" "$REPO_URL" "$INSTALL_DIR"
 fi
 
-echo "--- 依存関係をインストール中 ---"
 cd "$INSTALL_DIR"
-if [ ! -d "node_modules" ] || [ package.json -nt node_modules/.package-lock.json ]; then
-  npm install --production 2>&1
+if [ -x "$INSTALL_DIR/rust/selfrss" ]; then
+  echo "--- Rust バイナリを使用します（Node.js 不要） ---"
+  EXEC_START="$INSTALL_DIR/rust/selfrss"
+else
+  echo "--- Rust バイナリが無いため Node.js 版で起動します ---"
+  EXEC_START="/usr/bin/node server/index.js"
+  if ! command -v node &>/dev/null; then
+    echo "--- Node.js をインストール中 ---"
+    if command -v apt-get &>/dev/null; then
+      apt-get update -qq && apt-get install -y -qq curl
+      curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+      apt-get install -y -qq nodejs
+    elif command -v dnf &>/dev/null; then dnf install -y nodejs
+    elif command -v yum &>/dev/null; then
+      curl -fsSL https://rpm.nodesource.com/setup_22.x | bash -
+      yum install -y nodejs
+    elif command -v pacman &>/dev/null; then pacman -Sy --noconfirm nodejs npm
+    else echo "エラー: Node.js 22+ を手動でインストールしてください"; exit 1; fi
+  fi
+  NODE_VER=$(node -v | sed 's/v//' | cut -d. -f1)
+  if [ "$NODE_VER" -lt 20 ]; then echo "エラー: Node.js 20+ が必要です (v$NODE_VER)"; exit 1; fi
+  echo "Node.js $(node -v) OK"
+
+  echo "--- ビルドツールを確認中 (better-sqlite3 のネイティブビルド用) ---"
+  if ! command -v make &>/dev/null || ! command -v g++ &>/dev/null || ! command -v python3 &>/dev/null; then
+    if command -v apt-get &>/dev/null; then
+      apt-get update -qq
+      apt-get install -y -qq build-essential python3
+    elif command -v dnf &>/dev/null; then dnf install -y make gcc-c++ python3
+    elif command -v yum &>/dev/null; then yum groupinstall -y "Development Tools"; yum install -y python3
+    elif command -v pacman &>/dev/null; then pacman -Sy --noconfirm base-devel python3
+    else echo "警告: make/g++/python3 が見つかりません。better-sqlite3 のビルドに失敗する可能性があります"; fi
+  fi
+  echo "ビルドツール OK"
+  echo "--- 依存関係をインストール中 ---"
+  if [ ! -d "node_modules" ] || [ package.json -nt node_modules/.package-lock.json ]; then
+    npm install --production 2>&1
+  fi
 fi
 
 echo "--- systemd サービスを作成中 ---"
@@ -115,7 +121,7 @@ After=network.target
 Type=simple
 User=root
 WorkingDirectory=$INSTALL_DIR
-ExecStart=/usr/bin/node server/index.js
+ExecStart=$EXEC_START
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
